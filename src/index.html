@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>KeyThock — Mechanical Keyboard</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="app">
+    <header class="topbar">
+      <div class="brand">
+        <span class="logo-dot"></span>
+        <h1>KeyThock</h1>
+        <span id="status-badge" class="badge active">Listening</span>
+      </div>
+      <div class="top-actions">
+        <label class="switch-wrap">
+          <input type="checkbox" id="enabled-toggle" checked />
+          <span class="slider"></span>
+          <span class="switch-label">Active</span>
+        </label>
+      </div>
+    </header>
+
+    <section class="hero-card">
+      <div class="velocity-row">
+        <div>
+          <div class="eyebrow">LIVE VELOCITY</div>
+          <div class="vel-readout">
+            <span id="vel-label">Ready — type anywhere</span>
+            <span id="vel-layer" class="layer-pill">SOFT / THOCK</span>
+          </div>
+        </div>
+        <div class="meter-track">
+          <div id="vel-bar" class="meter-fill"></div>
+        </div>
+      </div>
+
+      <div class="keyboard" id="keyboard">
+        <!-- Populated by app.js -->
+      </div>
+    </section>
+
+    <section class="controls-grid">
+      <div class="panel">
+        <h2>Sound Pack</h2>
+        <div class="packs" id="packs">
+          <button class="pack-card active" data-pack="thock">
+            <span class="pack-title">Biscuit Thock</span>
+            <span class="pack-desc">Deep PBT housing thock</span>
+          </button>
+          <button class="pack-card" data-pack="cream">
+            <span class="pack-title">Milky Cream</span>
+            <span class="pack-desc">Smooth, balanced linear</span>
+          </button>
+          <button class="pack-card" data-pack="tactile">
+            <span class="pack-title">Turquoise Tactile</span>
+            <span class="pack-desc">Crisp stem click &amp; snap</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="panel">
+        <h2>Tuning</h2>
+        <div class="control-item">
+          <div class="control-head">
+            <span>Master Volume</span>
+            <span id="vol-val">85%</span>
+          </div>
+          <input type="range" id="vol-slider" min="0" max="120" value="85" />
+        </div>
+
+        <div class="control-item">
+          <div class="control-head">
+            <span>Velocity Sensitivity</span>
+            <span id="sens-val">65%</span>
+          </div>
+          <input type="range" id="sens-slider" min="0" max="100" value="65" />
+        </div>
+
+        <label class="check-row">
+          <input type="checkbox" id="keyup-toggle" checked />
+          <span>Play subtle key-up release sound</span>
+        </label>
+
+        <p class="hint">
+          macOS: allow <strong>KeyThock</strong> in <em>System Settings → Privacy &amp; Security → Accessibility</em> for global typing.
+        </p>
+      </div>
+    </section>
+  </div>
+  <script src="app.js"></script>
+</body>
+</html>
