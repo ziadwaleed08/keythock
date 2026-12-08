@@ -38,7 +38,7 @@ jobs:
           workspaces: './src-tauri -> target'
 
       - name: Install frontend dependencies
-        run: npm install
+        run: npm install && npx tauri icon src-tauri/icons/icon.png
 
       - name: Build Tauri app (.dmg / .exe)
         uses: tauri-apps/tauri-action@v0
