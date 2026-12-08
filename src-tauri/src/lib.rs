@@ -244,6 +244,8 @@ mod mac_hook {
 
     #[link(name = "CoreGraphics", kind = "framework")]
     extern "C" {
+        fn CGPreflightListenEventAccess() -> bool;
+        fn CGRequestListenEventAccess() -> bool;
         fn CGEventTapCreate(
             tap: u32,
             place: u32,
@@ -266,11 +268,6 @@ mod mac_hook {
         fn CFRunLoopGetCurrent() -> CFRunLoopRef;
         fn CFRunLoopAddSource(rl: CFRunLoopRef, source: CFRunLoopSourceRef, mode: *const c_void);
         fn CFRunLoopRun();
-    }
-
-    #[link(name = "ApplicationServices", kind = "framework")]
-    extern "C" {
-        fn AXIsProcessTrusted() -> bool;
     }
 
     struct HookCtx {
@@ -318,14 +315,29 @@ mod mac_hook {
         event
     }
 
+    pub fn has_permission() -> bool {
+        unsafe { CGPreflightListenEventAccess() }
+    }
+
     pub fn start(app: AppHandle, state: Arc<SharedState>) {
+        // Trigger macOS Input Monitoring system prompt if not yet granted
+        unsafe {
+            if !CGPreflightListenEventAccess() {
+                CGRequestListenEventAccess();
+            }
+        }
+
         std::thread::spawn(move || {
-            while unsafe { !AXIsProcessTrusted() } {
+            loop {
+                if unsafe { CGPreflightListenEventAccess() } {
+                    break;
+                }
+                let _ = app.emit("hook-status", false);
                 std::thread::sleep(std::time::Duration::from_secs(2));
             }
 
             let ctx = Box::new(HookCtx {
-                app,
+                app: app.clone(),
                 state,
                 held: HashSet::new(),
                 last_press: Instant::now(),
@@ -334,11 +346,16 @@ mod mac_hook {
 
             let mask: u64 = (1 << 10) | (1 << 11);
             unsafe {
-                let tap = CGEventTapCreate(1, 0, 1, mask, tap_callback, ctx_ptr);
+                // Try kCGHIDEventTap (0) first, fallback to kCGSessionEventTap (1)
+                let mut tap = CGEventTapCreate(0, 0, 1, mask, tap_callback, ctx_ptr);
                 if tap.is_null() {
-                    eprintln!("Failed to create CGEventTap");
+                    tap = CGEventTapCreate(1, 0, 1, mask, tap_callback, ctx_ptr);
+                }
+                if tap.is_null() {
+                    let _ = app.emit("hook-status", false);
                     return;
                 }
+                let _ = app.emit("hook-status", true);
                 let src = CFMachPortCreateRunLoopSource(std::ptr::null(), tap, 0);
                 let rl = CFRunLoopGetCurrent();
                 CFRunLoopAddSource(rl, src, kCFRunLoopCommonModes);
@@ -369,10 +386,15 @@ mod win_hook {
         }
     }
 
+    pub fn has_permission() -> bool {
+        true
+    }
+
     pub fn start(app: AppHandle, state: Arc<SharedState>) {
         std::thread::spawn(move || {
             let mut held_keys: HashSet<Key> = HashSet::new();
             let mut last_press = Instant::now();
+            let _ = app.emit("hook-status", true);
             let callback = move |event: Event| match event.event_type {
                 EventType::KeyPress(key) => {
                     if held_keys.insert(key) {
@@ -397,6 +419,18 @@ mod win_hook {
 #[tauri::command]
 fn get_settings(state: State<'_, Arc<SharedState>>) -> AppSettings {
     state.settings.lock().unwrap().clone()
+}
+
+#[tauri::command]
+fn get_hook_status() -> bool {
+    #[cfg(target_os = "macos")]
+    {
+        mac_hook::has_permission()
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        win_hook::has_permission()
+    }
 }
 
 #[tauri::command]
@@ -476,6 +510,7 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             get_settings,
+            get_hook_status,
             update_settings,
             trigger_test_key
         ])
